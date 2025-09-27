@@ -1,0 +1,240 @@
+ 
+<!DOCTYPE html>
+<html>
+<head>
+    <title>灵珠大战魔丸</title>
+    <style>
+        body {
+            font-family: '微软雅黑', sans-serif;
+            background: # 01a1a1a;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        .battle-container {
+            display: flex;
+            gap: 50px;
+            margin: 30px 0;
+        }
+        .character {
+            text-align: center;
+            padding: 20px;
+            border: 2px solid # 0444;
+            border-radius: 10px;
+            min-width: 200px;
+        }
+        .hp-bar {
+            width: 100%;
+            height: 20px;
+            background: # 0333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .hp-fill {
+            height: 100%;
+            background: # 04CAF50;
+            transition: width 0.3s;
+        }
+        .action-btn {
+            padding: 10px 20px;
+            background: # 02196F3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 0 5px;
+        }
+        .action-btn:disabled {
+            background: # 0666;
+            cursor: not-allowed;
+        }
+
+        #battle-log {
+
+            width: 600px;
+            height: 200px;
+            border: 1px solid # 0444;
+            border-radius: 5px;
+            padding: 10px;
+            overflow-y: auto;
+            background: # 02d2d2d;
+        }
+        .log-item {
+            margin: 5px 0;
+            color: #ddd;
+        }
+        .灵珠 { color: # 087CEEB; } /* 灵珠主题色：浅蓝 */
+        .魔丸 { color: #FF6B6B; } /* 魔丸主题色：橙红 */
+    </style>
+</head>
+<body>
+    <h1>灵珠大战魔丸</h1>
+    <div class="battle-container">
+        <div class="character 灵珠">
+            <h2>灵珠</h2>
+            <div class="hp-bar">
+                <div class="hp-fill" id="lingzhu-hp-fill"></div>
+            </div>
+            <p>生命：<span id="lingzhu-hp">100</span>/100</p>
+        </div>
+        <div class="character 魔丸">
+            <h2>魔丸（AI控制）</h2>
+            <div class="hp-bar">
+                <div class="hp-fill" id="mowan-hp-fill"></div>
+            </div>
+            <p>生命：<span id="mowan-hp">100</span>/100</p>
+        </div>
+    </div>
+    <div>
+        <button class="action-btn" id="attack-btn">灵珠·御灵击</button>
+        <button class="action-btn" id="defend-btn">灵珠·护灵盾</button>
+    </div>
+    <div id="battle-log">
+        <p class="log-item">战斗开始!灵珠 vs 魔丸（AI）</p>
+    </div>
+
+    <script>
+        // 角色类（可扩展属性和技能）
+        class Character {
+            constructor(name, maxHp, attackMin, attackMax, isAI) {
+                this.name = name;
+                this.maxHp = maxHp;
+                this.hp = maxHp;
+                this.attackMin = attackMin; // 最小攻击力
+                this.attackMax = attackMax; // 最大攻击力
+                this.isAI = isAI; // 是否为AI控制
+                this.isDefending = false; // 当前是否在防御
+            }
+
+            // 计算攻击伤害（随机范围+防御判定）
+            getDamage(target) {
+                const baseDamage = Math.floor(
+                    Math.random() * (this.attackMax - this.attackMin + 1) + this.attackMin
+                );
+                return target.isDefending ? Math.max(baseDamage - 5, 0) : baseDamage;
+            }
+
+            // AI的简单策略（可扩展为更复杂逻辑）
+            aiAction() {
+                // 50%概率攻击，30%概率防御（生命值低于30%时防御概率提升至70%）
+                if (this.hp / this.maxHp < 0.3) {
+                    return Math.random() < 0.7 ? 'defend' : 'attack';
+                } else {
+                    return Math.random() < 0.5 ? 'attack' : 'defend';
+                }
+            }
+        }
+
+        // 游戏管理器
+        class BattleGame {
+            constructor() {
+                // 初始化角色（参数可调整）
+                this.lingzhu = new Character('灵珠', 100, 12, 18, false); // 玩家控制
+                this.mowan = new Character('魔丸', 100, 15, 20, true); // AI控制
+                this.isPlayerTurn = true; // 当前是否玩家回合
+                this.updateUI();
+                this.bindEvents();
+            }
+
+            // 绑定玩家操作按钮事件
+            bindEvents() {
+                document.getElementById('attack-btn').addEventListener('click', () => {
+                    if (this.isPlayerTurn && this.lingzhu.hp > 0) {
+                        this.playerAction('attack');
+                    }
+                });
+                document.getElementById('defend-btn').addEventListener('click', () => {
+                    if (this.isPlayerTurn && this.lingzhu.hp > 0) {
+                        this.playerAction('defend');
+                    }
+                });
+            }
+
+            // 玩家执行动作
+            playerAction(type) {
+                this.isPlayerTurn = false;
+                const buttons = document.querySelectorAll('.action-btn');
+                buttons.forEach(btn => btn.disabled = true); // 锁定按钮防止连续点击
+
+                // 处理玩家动作
+                if (type === 'attack') {
+                    const damage = this.lingzhu.getDamage(this.mowan);
+                    this.mowan.hp = Math.max(this.mowan.hp - damage, 0);
+                    this.log(`灵珠发动「御灵击」，对魔丸造成${damage}点伤害!`);
+                } else {
+                    this.lingzhu.isDefending = true;
+                    this.log(`灵珠展开「护灵盾」，下回合受到伤害减少5点!`);
+                }
+
+                this.updateUI();
+                if (this.mowan.hp <= 0) {
+                    this.gameOver('灵珠');
+                    return;
+                }
+
+                // AI回合（延迟1秒模拟思考）
+                setTimeout(() => this.aiAction(), 1000);
+            }
+
+            // AI执行动作
+            aiAction() {
+                const action = this.mowan.aiAction();
+                if (action === 'attack') {
+                    const damage = this.mowan.getDamage(this.lingzhu);
+                    this.lingzhu.hp = Math.max(this.lingzhu.hp - damage, 0);
+                    this.log(`魔丸（AI）发动「魔焰斩」，对灵珠造成${damage}点伤害!`);
+                } else {
+                    this.mowan.isDefending = true;
+                    this.log(`魔丸（AI）凝聚「暗魔盾」，下回合受到伤害减少5点!`);
+                }
+
+                this.updateUI();
+                if (this.lingzhu.hp <= 0) {
+                    this.gameOver('魔丸');
+                    return;
+                }
+
+                // 重置状态，回到玩家回合
+                this.lingzhu.isDefending = false;
+                this.mowan.isDefending = false;
+                this.isPlayerTurn = true;
+                document.querySelectorAll('.action-btn').forEach(btn => btn.disabled = false);
+            }
+
+            // 更新界面显示
+            updateUI() {
+                // 灵珠状态
+                document.getElementById('lingzhu-hp').textContent = `${this.lingzhu.hp}/${this.lingzhu.maxHp}`;
+                document.getElementById('lingzhu-hp-fill').style.width = 
+                    `${(this.lingzhu.hp / this.lingzhu.maxHp) * 100}%`;
+                // 魔丸
+             document.getElementById('mowan-hp').textContent = `${this.mowan.hp}/${this.mowan.maxHp}`;
+                document.getElementById('mowan-hp-fill').style.width = 
+                    `${(this.mowan.hp / this.mowan.maxHp) * 100}%`;
+            }
+
+            // 战斗日志输出
+            log(text) {
+                const logDiv = document.getElementById('battle-log');
+                const newLog = document.createElement('p');
+                newLog.className = 'log-item';
+                newLog.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+                logDiv.appendChild(newLog);
+                logDiv.scrollTop = logDiv.scrollHeight; // 自动滚动到最新日志
+            }
+
+            // 游戏结束
+            gameOver(winner) {
+                this.log(`战斗结束!${winner}获得胜利!`);
+                document.querySelectorAll('.action-btn').forEach(btn => btn.disabled = true);
+            }
+        }
+
+        // 启动游戏
+        const game = new BattleGame();
+    </script>
+</body>
+</html>  
